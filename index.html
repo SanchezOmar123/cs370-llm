@@ -1,38 +1,315 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>CS370 LLM Assignment</title>
-  <style>
-    body { font-family: Arial, sans-serif; max-width: 700px; margin: 40px auto; padding: 0 20px; line-height: 1.5; }
-    .prompt { background: #f4f4f4; border-left: 4px solid #888; padding: 10px 14px; font-style: italic; }
-    li { margin-bottom: 18px; }
-    li p { margin: 4px 0 0; color: #555; }
-  </style>
-</head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hotel Guest Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact front-desk tool; a working ledger, no decoration for its own sake.
+   IDEA: the hotel's registration ledger plus the key-rack of occupied rooms behind the desk.
+   PICTURE: the working tool itself: check-in form beside a wall of room plates, then the ledger.
+   COLOUR and TYPE: oxblood lobby band, white paper, brushed brass accent; Marcellus signage over Figtree.
+   LAYOUT: band with live counts, form | room plates, full-width ledger table, a stay sheet in a modal. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141013);--ink:light-dark(#1d1418,#f2eaee);--muted:light-dark(#6d5d64,#b3a3aa);
+--wine:#6b1730;--wine2:light-dark(#8a2140,#c2456a);--brass:light-dark(#9a7424,#d8b35e);--soft:light-dark(#f7f0f3,#1f171b);--line:light-dark(#e7dade,#3a2b32);--card:light-dark(#ffffff,#1a1317);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Marcellus,Georgia,serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--wine);color:#fff;padding-bottom:28px}
+.top h1{font-size:clamp(32px,5vw,48px)}.top p{margin:6px 0 0;color:#f0d9e0}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:24px;background:rgba(255,255,255,.18);border-radius:12px;overflow:hidden}
+.stat{background:#5c1229;padding:14px 16px}.stat b{display:block;font:400 clamp(24px,3.4vw,34px)/1.1 Marcellus,serif;color:#fff;white-space:nowrap}.stat span{font-size:14px;color:#ecc9d4}
+.grid{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:32px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+h2{font-size:28px;margin-bottom:14px}h3{font-size:20px;margin:18px 0 8px}
+label{display:block;font-size:14px;font-weight:600;color:var(--muted);margin:12px 0 4px}
+input,select,textarea{width:100%;font:16px Figtree,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px}
+textarea{min-height:64px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,.plate:focus-visible,tr[tabindex]:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+button{font:600 15px Figtree,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+button.pri{background:var(--wine2);border-color:var(--wine2);color:#fff}button.pri:hover{filter:brightness(1.08)}
+button.danger{color:var(--bad)}button.link{background:none;border:0;padding:0 6px;color:var(--wine2);text-decoration:underline}
+.full{width:100%;margin-top:16px}.err{color:var(--bad);font-size:14px;min-height:20px;margin:8px 0 0}
+.plates{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+.plate{position:relative;text-align:left;display:block;height:auto;padding:16px 16px 14px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(160deg,var(--card),var(--soft));box-shadow:0 1px 0 var(--line),0 8px 18px -12px rgba(60,10,25,.45);font-weight:400}
+.plate:hover{border-color:var(--brass)}
+.plate .no{display:inline-block;font:400 36px/1 Marcellus,serif;color:var(--wine2);border:2px solid var(--brass);border-radius:999px;padding:6px 16px 4px;margin-bottom:10px}
+.plate .g{display:block;font-weight:700;font-size:17px;overflow-wrap:anywhere}.plate small{display:block;color:var(--muted);font-size:14px;line-height:1.4}
+.plate .amt{display:block;margin-top:8px;font-weight:600;white-space:nowrap}
+.empty{border:1px dashed var(--line);border-radius:14px;padding:28px;color:var(--muted);text-align:center}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px}.bar>div{flex:1 1 180px}.bar label{margin-top:0}
+.note{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:15px}
+.note:empty{display:none}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;padding:8px 10px;border-bottom:2px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.nw{white-space:nowrap}
+td small{display:block;color:var(--muted);font-size:13px}
+tfoot td{font-weight:700;border-bottom:0}
+.chip{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
+.chip.in{color:#fff;background:var(--wine2);border-color:var(--wine2)}
+.ov{position:fixed;inset:0;background:rgba(20,8,12,.55);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto;z-index:10}
+.ov.on{display:flex}
+.sheet{background:var(--bg);color:var(--ink);width:min(720px,100%);border-radius:16px;padding:24px;box-shadow:0 30px 60px -20px rgba(0,0,0,.5)}
+.sheet h2{margin-bottom:4px}.meta{color:var(--muted);margin:0 0 6px}
+.sum{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;background:var(--soft);border-radius:12px;padding:14px 16px;margin-top:14px}
+.sum .tot{font:400 30px/1.1 Marcellus,serif;color:var(--wine2)}
+.svc{list-style:none;margin:0;padding:0}.svc li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.svc li small{color:var(--muted);white-space:nowrap}
+.addsvc{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,.7fr) minmax(0,1fr) minmax(0,1.4fr) auto;gap:8px;align-items:end}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px;justify-content:space-between}.acts>span{display:flex;gap:10px;flex-wrap:wrap}
+.scroll{overflow-x:auto}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.addsvc{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.addsvc button{grid-column:1/-1}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.stack tfoot td:first-child{display:none}.stack tbody tr{border-bottom:1px solid var(--line)}}
+@media(prefers-reduced-motion:no-preference){.plate{transition:transform .15s,border-color .15s}.plate:hover{transform:translateY(-2px)}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
 <body>
-  <h1>CS370 LLM Assignment</h1>
-  <p>Keron Latchman</p>
+<header class="band top"><div class="wrap">
+  <h1>Front desk ledger</h1>
+  <p id="today">Every arrival, departure and room-service order in one place.</p>
+  <div class="stats">
+    <div class="stat"><b id="sIn">0</b><span>Guests in house</span></div>
+    <div class="stat"><b id="sArr">0</b><span>Check-ins today</span></div>
+    <div class="stat"><b id="sDep">0</b><span>Check-outs today</span></div>
+    <div class="stat"><b id="sRev">$0.00</b><span>Billed this month</span></div>
+  </div>
+</div></header>
 
-  <p>Each of these is a hotel check-in tracker built by a different LLM from the same prompt:</p>
-  <p class="prompt">"Build a single file web app that keeps track of everyone who checks in and out of a hotel including information like how long they stayed, the price of their stay, the time of day and date they checked in or out, and the room service they ordered."</p>
+<main>
+<section class="band"><div class="wrap grid">
+  <form class="panel" id="cin" autocomplete="off">
+    <h2>Check in a guest</h2>
+    <label for="fName">Guest name</label><input id="fName" required>
+    <div class="row2">
+      <div><label for="fRoom">Room</label><input id="fRoom" required inputmode="numeric"></div>
+      <div><label for="fParty">Guests</label><input id="fParty" type="number" min="1" value="1"></div>
+    </div>
+    <div class="row2">
+      <div><label for="fType">Room type</label><select id="fType"><option>Queen</option><option>King</option><option>Double</option><option>Suite</option></select></div>
+      <div><label for="fRate">Nightly rate ($)</label><input id="fRate" type="number" min="0" step="0.01" required></div>
+    </div>
+    <label for="fIn">Check-in date and time</label><input id="fIn" type="datetime-local">
+    <label for="fNotes">Notes</label><textarea id="fNotes" placeholder="Late arrival, extra towels…"></textarea>
+    <button class="pri full" type="submit">Check in</button>
+    <p class="err" id="cinErr" role="alert"></p>
+  </form>
+  <div>
+    <h2>In house</h2>
+    <div id="plates" class="plates"></div>
+  </div>
+</div></section>
 
-  <ul>
-    <li>
-      <a href="Hotel%20Guest%20Ledger.html">Hotel Guest Ledger</a>
-      <p>Made with Claude.</p>
-    </li>
-    <li>
-      <a href="deepseek_html_20261203_4af3ab.html">DeepSeek version</a>
-      <p>Made with DeepSeek.</p>
-    </li>
-    <li>
-      <a href="grand_aurelia_hotel_management_system.html">Grand Aurelia Hotel Management System</a>
-      <p>Made with Gemini.</p>
-    </li>
-    <li>
-      <a href="stayledger_hotel_manager.html">StayLedger Hotel Manager</a>
-      <p>Made with ChatGPT.</p>
-    </li>
-  </ul>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Guest ledger</h2>
+  <div class="note" id="note"></div>
+  <div class="bar">
+    <div><label for="q">Search guest or room</label><input id="q" type="search"></div>
+    <div style="flex:0 1 180px"><label for="flt">Show</label><select id="flt"><option value="all">All stays</option><option value="in">In house</option><option value="out">Checked out</option></select></div>
+    <div style="flex:0 1 110px"><label for="tax">Tax %</label><input id="tax" type="number" min="0" step="0.01"></div>
+    <button id="csv" type="button">Copy as CSV</button>
+  </div>
+  <div id="ledger"></div>
+</div></section>
+</main>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="mTitle"><div class="sheet" id="sheet"></div></div>
+
+<datalist id="menu">
+  <option value="Continental breakfast"><option value="Club sandwich"><option value="Caesar salad"><option value="Burger and fries">
+  <option value="Pasta of the day"><option value="Bottle of wine"><option value="Coffee service"><option value="Dessert plate">
+</datalist>
+
+<script>
+{
+const PRICES={"Continental breakfast":19,"Club sandwich":18,"Caesar salad":15,"Burger and fries":22,"Pasta of the day":24,"Bottle of wine":45,"Coffee service":9,"Dessert plate":12};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtM=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});const money=n=>fmtM.format(n||0);
+const fD=ms=>new Date(ms).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+const fT=ms=>new Date(ms).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+const fDT=ms=>fD(ms)+', '+fT(ms);
+const p2=n=>String(n).padStart(2,'0');
+const toIn=ms=>{const d=new Date(ms);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}`};
+const fromIn=v=>{const t=new Date(v).getTime();return isNaN(t)?null:t};
+const day0=ms=>{const d=new Date(ms);d.setHours(0,0,0,0);return d.getTime()};
+const nights=(a,b)=>Math.max(1,Math.round((day0(b)-day0(a))/864e5));
+const dur=ms=>{const h=Math.max(0,Math.round(ms/36e5));const d=Math.floor(h/24),r=h%24;return d?`${d} d ${r} h`:`${h} h`};
+const calc=s=>{const end=s.checkOut||Date.now();const n=nights(s.checkIn,end);const room=n*(+s.rate||0);
+  const svc=(s.service||[]).reduce((a,i)=>a+(+i.qty||0)*(+i.price||0),0);const tax=(room+svc)*(+s.taxPct||0)/100;
+  return{n,room,svc,tax,total:room+svc+tax,ms:end-s.checkIn}};
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+let stays=[],mode='loading',col=null,openId=null,confirmDel=false;const queue={};
+let taxDefault=0;try{taxDefault=+localStorage.getItem('hotel.tax')||0}catch(e){}
+$('#tax').value=taxDefault;
+$('#today').textContent='Today is '+new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'})+'.';
+const note=t=>{$('#note').textContent=t};
+
+function newId(){return col?col.doc().id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function saveLocal(){try{localStorage.setItem('hotel.stays',JSON.stringify(stays))}catch(e){}}
+function fail(e){const c=e&&e.code;
+  if(c==='invalid_argument')note('You can view this ledger, but your access does not allow changes.');
+  else if(c==='quota_exceeded')note('The ledger is full. Delete old stays to make room for new ones.');
+  else note('A change could not be saved. Check your connection and try again.')}
+function persist(s){const i=stays.findIndex(x=>x.id===s.id);if(i<0)stays.push(s);else stays[i]=s;
+  if(mode==='db'){const{id,...body}=clone(s);queue[id]=(queue[id]||Promise.resolve()).then(()=>col.doc(id).set(body)).catch(fail)}else saveLocal();render()}
+function removeStay(id){stays=stays.filter(x=>x.id!==id);
+  if(mode==='db'){queue[id]=(queue[id]||Promise.resolve()).then(()=>col.doc(id).delete()).catch(fail)}else saveLocal();render()}
+const get=id=>stays.find(x=>x.id===id);
+const inHouse=()=>stays.filter(s=>!s.checkOut).sort((a,b)=>String(a.room).localeCompare(String(b.room),undefined,{numeric:true}));
+
+function renderStats(){const t=day0(Date.now()),m=new Date();m.setDate(1);m.setHours(0,0,0,0);
+  $('#sIn').textContent=inHouse().reduce((a,s)=>a+(+s.party||1),0);
+  $('#sArr').textContent=stays.filter(s=>day0(s.checkIn)===t).length;
+  $('#sDep').textContent=stays.filter(s=>s.checkOut&&day0(s.checkOut)===t).length;
+  $('#sRev').textContent=money(stays.filter(s=>s.checkOut&&s.checkOut>=m.getTime()).reduce((a,s)=>a+calc(s).total,0))}
+
+function renderPlates(){const h=inHouse();
+  if(mode==='loading'){$('#plates').innerHTML='<div class="empty">Opening the ledger…</div>';return}
+  $('#plates').innerHTML=h.length?h.map(s=>{const c=calc(s);const n=(s.service||[]).length;
+    return `<button class="plate" type="button" data-open="${esc(s.id)}"><span class="no">${esc(s.room)}</span>
+    <span class="g">${esc(s.guest)}</span><small>${esc(s.type)} · in since ${esc(fD(s.checkIn).replace(/, \d{4}$/,''))}, ${esc(fT(s.checkIn))}</small>
+    <small>${c.n} night${c.n>1?'s':''} so far${n?` · ${n} room-service order${n>1?'s':''}`:''}</small><span class="amt">${money(c.total)} running</span></button>`}).join('')
+  :'<div class="empty">No one is checked in. New arrivals will appear here as room plates.</div>'}
+
+function rows(){const q=$('#q').value.trim().toLowerCase(),f=$('#flt').value;
+  return stays.filter(s=>(f==='all'||(f==='in'?!s.checkOut:!!s.checkOut))&&(!q||String(s.guest).toLowerCase().includes(q)||String(s.room).toLowerCase().includes(q)))
+  .sort((a,b)=>b.checkIn-a.checkIn)}
+function renderLedger(){const r=rows();
+  if(mode==='loading'){$('#ledger').innerHTML='';return}
+  if(!r.length){$('#ledger').innerHTML=`<div class="empty">${stays.length?'No stays match that search.':'The ledger is empty. Check in your first guest above.'}</div>`;return}
+  let T={room:0,svc:0,tax:0,total:0};
+  const body=r.map(s=>{const c=calc(s);for(const k in T)T[k]+=c[k];
+    return `<tr tabindex="0" data-open="${esc(s.id)}"><td><b>${esc(s.guest)}</b><small>${esc(s.type)} · ${+s.party||1} guest${(+s.party||1)>1?'s':''}${s.sample?' · sample':''}</small></td>
+    <td class="nw">${esc(s.room)}</td><td class="nw">${esc(fD(s.checkIn))}<small>${esc(fT(s.checkIn))}</small></td>
+    <td class="nw">${s.checkOut?esc(fD(s.checkOut))+'<small>'+esc(fT(s.checkOut))+'</small>':'<span class="chip in">In house</span>'}</td>
+    <td class="nw">${c.n} night${c.n>1?'s':''}<small>${dur(c.ms)}</small></td>
+    <td class="num">${money(c.room)}<small>${money(+s.rate)} / night</small></td>
+    <td class="num">${money(c.svc)}<small>${(s.service||[]).length} order${(s.service||[]).length===1?'':'s'}</small></td>
+    <td class="num"><b>${money(c.total)}</b>${c.tax?'<small>incl. '+money(c.tax)+' tax</small>':''}</td></tr>`}).join('');
+  $('#ledger').innerHTML=`<table class="stack"><thead><tr><th>Guest</th><th>Room</th><th>Checked in</th><th>Checked out</th><th>Length of stay</th><th class="num">Room charges</th><th class="num">Room service</th><th class="num">Total</th></tr></thead>
+  <tbody>${body}</tbody><tfoot><tr><td colspan="5">${r.length} stay${r.length>1?'s':''} shown</td><td class="num">${money(T.room)}</td><td class="num">${money(T.svc)}</td><td class="num">${money(T.total)}</td></tr></tfoot></table>`}
+
+function render(){renderStats();renderPlates();renderLedger();
+  if(mode!=='loading'&&stays.some(s=>s.sample)&&!$('#note').dataset.err)$('#note').innerHTML='Some of these stays are samples so you can see how the ledger works. <button class="link" type="button" id="clrSample">Remove sample stays</button>';
+  else if($('#note').querySelector('#clrSample'))note('')}
+
+/* ---- stay sheet ---- */
+let dirty={};
+function openSheet(id){openId=id;confirmDel=false;dirty={};drawSheet();$('#ov').classList.add('on');setTimeout(()=>$('#sheet').querySelector('button,input')?.focus(),30)}
+function closeSheet(){$('#ov').classList.remove('on');openId=null}
+function drawSheet(){const s=get(openId);if(!s){closeSheet();return}const c=calc(s);
+  const svc=(s.service||[]).slice().sort((a,b)=>a.at-b.at);
+  $('#sheet').innerHTML=`<h2 id="mTitle">${esc(s.guest)}</h2>
+  <p class="meta">Room ${esc(s.room)} · ${esc(s.type)} · ${+s.party||1} guest${(+s.party||1)>1?'s':''} ${s.checkOut?'<span class="chip">Checked out</span>':'<span class="chip in">In house</span>'}</p>
+  ${s.notes?`<p style="margin:4px 0 0">${esc(s.notes)}</p>`:''}
+  <div class="row2">
+    <div><label for="mIn">Checked in</label><input id="mIn" type="datetime-local" value="${toIn(s.checkIn)}"></div>
+    <div><label for="mOut">${s.checkOut?'Checked out':'Check-out time'}</label><input id="mOut" type="datetime-local" value="${toIn(s.checkOut||Date.now())}"></div>
+  </div>
+  <div class="row2">
+    <div><label for="mRate">Nightly rate ($)</label><input id="mRate" type="number" min="0" step="0.01" value="${+s.rate||0}"></div>
+    <div><label for="mTax">Tax %</label><input id="mTax" type="number" min="0" step="0.01" value="${+s.taxPct||0}"></div>
+  </div>
+  <div class="sum">
+    <span>Length of stay</span><b class="nw">${c.n} night${c.n>1?'s':''} · ${dur(c.ms)}${s.checkOut?'':' so far'}</b>
+    <span>Room (${c.n} × ${money(+s.rate)})</span><b class="num">${money(c.room)}</b>
+    <span>Room service</span><b class="num">${money(c.svc)}</b>
+    <span>Tax (${+s.taxPct||0}%)</span><b class="num">${money(c.tax)}</b>
+    <span>${s.checkOut?'Total billed':'Running total'}</span><span class="tot num">${money(c.total)}</span>
+  </div>
+  <h3>Room service</h3>
+  ${svc.length?`<ul class="svc">${svc.map(i=>`<li><small>${esc(fD(i.at).replace(/, \d{4}$/,''))}, ${esc(fT(i.at))}</small><span>${esc(i.item)} × ${+i.qty}</span><b class="num">${money(i.qty*i.price)}</b><button class="link danger" type="button" data-rmsvc="${esc(i.id)}" aria-label="Remove ${esc(i.item)}">Remove</button></li>`).join('')}</ul>`:'<p class="meta">No room service ordered yet.</p>'}
+  <div class="addsvc">
+    <div><label for="sItem">Item</label><input id="sItem" list="menu"></div>
+    <div><label for="sQty">Qty</label><input id="sQty" type="number" min="1" value="1"></div>
+    <div><label for="sPrice">Price ($)</label><input id="sPrice" type="number" min="0" step="0.01"></div>
+    <div><label for="sAt">Ordered at</label><input id="sAt" type="datetime-local" value="${toIn(Date.now())}"></div>
+    <button type="button" id="addSvc">Add</button>
+  </div>
+  <p class="err" id="mErr" role="alert"></p>
+  <div class="acts">
+    <span>${confirmDel?'<button class="danger" type="button" id="delYes">Yes, delete this stay</button><button type="button" id="delNo">Keep it</button>':'<button class="danger" type="button" id="del">Delete stay</button>'}</span>
+    <span>${s.checkOut?'<button type="button" id="reopen">Undo check-out</button>':''}<button type="button" id="saveEd">Save changes</button>
+    ${s.checkOut?'':'<button class="pri" type="button" id="cout">Check out</button>'}<button type="button" id="closeM">Close</button></span>
+  </div>`}
+
+function readEdits(s){const err=m=>{$('#mErr').textContent=m;return null};
+  const ci=fromIn($('#mIn').value);if(!ci)return err('Enter a valid check-in time.');
+  const n=clone(s);n.checkIn=ci;n.rate=Math.max(0,+$('#mRate').value||0);n.taxPct=Math.max(0,+$('#mTax').value||0);
+  if(s.checkOut){const co=fromIn($('#mOut').value);if(!co)return err('Enter a valid check-out time.');n.checkOut=co}
+  if(n.checkOut&&n.checkOut<n.checkIn)return err('Check-out must come after check-in.');return n}
+
+$('#sheet').addEventListener('input',e=>{dirty[e.target.id]=true;
+  if(e.target.id==='sItem'&&PRICES[e.target.value]!=null&&!dirty.sPrice)$('#sPrice').value=PRICES[e.target.value]});
+$('#sheet').addEventListener('click',e=>{const s=get(openId);if(!s)return;const t=e.target.closest('button');if(!t)return;
+  if(t.id==='closeM')return closeSheet();
+  if(t.id==='del'){confirmDel=true;return drawSheet()}
+  if(t.id==='delNo'){confirmDel=false;return drawSheet()}
+  if(t.id==='delYes'){closeSheet();return removeStay(s.id)}
+  if(t.id==='saveEd'){const n=readEdits(s);if(n){persist(n);drawSheet()}return}
+  if(t.id==='cout'){const n=readEdits(s);if(!n)return;const co=dirty.mOut?fromIn($('#mOut').value):Date.now();
+    if(!co||co<n.checkIn){$('#mErr').textContent='Check-out must come after check-in.';return}n.checkOut=co;persist(n);dirty={};return drawSheet()}
+  if(t.id==='reopen'){const n=clone(s);const clash=inHouse().find(x=>String(x.room)===String(s.room));
+    if(clash){$('#mErr').textContent=`Room ${s.room} is now occupied by ${clash.guest}.`;return}n.checkOut=null;persist(n);return drawSheet()}
+  if(t.id==='addSvc'){const item=$('#sItem').value.trim(),qty=Math.max(1,Math.round(+$('#sQty').value||1)),price=+$('#sPrice').value;
+    if(!item){$('#mErr').textContent='Name the item ordered.';return}if(!($('#sPrice').value!==''&&price>=0)){$('#mErr').textContent='Enter the item price.';return}
+    const at=dirty.sAt?fromIn($('#sAt').value):Date.now();if(!at){$('#mErr').textContent='Enter a valid order time.';return}
+    const n=clone(s);n.service=(n.service||[]).concat({id:Math.random().toString(36).slice(2,9),item,qty,price,at});persist(n);
+    dirty={};drawSheet();$('#sItem').focus();return}
+  if(t.dataset.rmsvc){const n=clone(s);n.service=(n.service||[]).filter(i=>i.id!==t.dataset.rmsvc);persist(n);drawSheet()}});
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov')closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&openId)closeSheet();
+  if(e.key==='Enter'&&e.target.matches('tr[data-open]'))openSheet(e.target.dataset.open)});
+document.addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o)openSheet(o.dataset.open);
+  if(e.target.id==='clrSample'){stays.filter(s=>s.sample).map(s=>s.id).forEach(removeStay);note('')}});
+
+/* ---- check-in ---- */
+let inDirty=false;$('#fIn').value=toIn(Date.now());$('#fIn').addEventListener('input',()=>inDirty=true);
+$('#cin').addEventListener('submit',e=>{e.preventDefault();const err=$('#cinErr');err.textContent='';
+  if(mode==='loading'){err.textContent='The ledger is still opening. Try again in a moment.';return}
+  const guest=$('#fName').value.trim(),room=$('#fRoom').value.trim(),rate=+$('#fRate').value;
+  if(!guest||!room){err.textContent='Enter the guest name and room.';return}
+  if($('#fRate').value===''||rate<0){err.textContent='Enter the nightly rate.';return}
+  const clash=inHouse().find(x=>String(x.room).toLowerCase()===room.toLowerCase());
+  if(clash){err.textContent=`Room ${room} is occupied by ${clash.guest}. Check them out first.`;return}
+  const ci=inDirty?fromIn($('#fIn').value):Date.now();if(!ci){err.textContent='Enter a valid check-in time.';return}
+  persist({id:newId(),guest,room,type:$('#fType').value,party:Math.max(1,+$('#fParty').value||1),rate,taxPct:+$('#tax').value||0,
+    checkIn:ci,checkOut:null,service:[],notes:$('#fNotes').value.trim(),sample:false});
+  $('#cin').reset();$('#fParty').value=1;$('#fIn').value=toIn(Date.now());inDirty=false;$('#fName').focus()});
+
+$('#q').addEventListener('input',renderLedger);$('#flt').addEventListener('change',renderLedger);
+$('#tax').addEventListener('change',()=>{try{localStorage.setItem('hotel.tax',$('#tax').value)}catch(e){}});
+
+/* ---- CSV ---- */
+$('#csv').addEventListener('click',()=>{const q=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const L=[['Guest','Room','Type','Guests','Check-in date','Check-in time','Check-out date','Check-out time','Nights','Hours','Nightly rate','Room charges','Room service','Room service items','Tax','Total'].join(',')];
+  for(const s of rows()){const c=calc(s);L.push([s.guest,s.room,s.type,s.party,new Date(s.checkIn).toLocaleDateString('en-US'),fT(s.checkIn),
+    s.checkOut?new Date(s.checkOut).toLocaleDateString('en-US'):'In house',s.checkOut?fT(s.checkOut):'',c.n,(c.ms/36e5).toFixed(1),(+s.rate).toFixed(2),
+    c.room.toFixed(2),c.svc.toFixed(2),(s.service||[]).map(i=>`${i.item} x${i.qty} (${fDT(i.at)})`).join('; '),c.tax.toFixed(2),c.total.toFixed(2)].map(q).join(','))}
+  const b=$('#csv');navigator.clipboard.writeText(L.join('\n')).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy as CSV',1600)},
+    ()=>{b.textContent='Copy blocked';setTimeout(()=>b.textContent='Copy as CSV',1600)})});
+
+/* ---- storage ---- */
+function startLocal(){if(mode!=='loading')return;mode='local';try{stays=JSON.parse(localStorage.getItem('hotel.stays')||'[]')}catch(e){stays=[]}
+  note('Saving in this browser only. Open the published page to keep a shared ledger.');$('#note').dataset.err=1;render()}
+function startDb(db){mode='db';col=db.collection('stays');const t=setTimeout(()=>note('The ledger can\'t be reached yet. Showing what is available.'),10000);
+  col.onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(t);if(/reached/.test($('#note').textContent))note('')}
+    stays=s.docs.map(d=>({id:d.id,...clone(d.data())}));render();
+    if(openId&&!$('#sheet').contains(document.activeElement)&&!get(openId))closeSheet()},
+    ()=>{clearTimeout(t);note('Changes are not syncing right now. Reload the page to reconnect.')})}
+let tries=0;(function boot(){const C=window.claude;
+  if(C&&typeof C.use==='function'){C.use('db').then(db=>db?startDb(db):startLocal(),startLocal)}
+  else if(++tries<15)setTimeout(boot,200);else startLocal()})();
+render();
+setInterval(()=>{if(mode!=='loading'){renderStats();renderPlates()}},60000);
+}
+</script>
 </body>
 </html>
